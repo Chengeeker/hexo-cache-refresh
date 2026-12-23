@@ -9,41 +9,51 @@ if (setting !== '1' && setting !== '0') {
   console.warn('cache-refresh.txt 第一行应填 1 或 0，本次按 0 处理。')
 }
 
-// 空配置让 hexo-offline 完整沿用插件默认值，方便随时恢复。
-module.exports = setting !== '1' ? {} : {
-  // Workbox 会优先匹配预缓存。页面和代码必须从中排除，才能走下面的联网规则。
-  globPatterns: ['**/*.{png,jpg,gif,webp,svg,eot,ttf,woff,woff2}'],
-  skipWaiting: true,
-  clientsClaim: true,
-  importScripts: ['./workbox-refresh-once.js'],
-  runtimeCaching: [{
-    // Butterfly 的 PJAX 站内跳转也是普通请求，不能只匹配浏览器整页导航。
-    urlPattern: ({ sameOrigin, request, url }) => sameOrigin && (
-      request.mode === 'navigate' ||
-      request.headers.has('X-PJAX') ||
-      /(?:\/|\.(?:html?|css|m?js|xml))$/i.test(url.pathname)
-    ),
-    handler: 'NetworkFirst',
-    options: {
-      cacheName: 'hexo-site-content-v1',
-      // Workbox 的 fetchOptions 不应用于整页导航。这里让页面和站内请求都向服务器核对版本。
-      plugins: [{
-        requestWillFetch: async ({ request }) =>
-          request.cache === 'default' || request.cache === 'force-cache'
-            ? new Request(request, { cache: 'no-cache' })
-            : request,
-        // 避免浏览器直接从内存复用旧样式和脚本。Workbox 会将回调压成一行，保留分号。
-        handlerWillRespond: async ({ request, response }) => {
-          if (!['style', 'script'].includes(request.destination) || response.status !== 200 || response.redirected) return response;
-          const headers = new Headers(response.headers);
-          if (/\b(?:no-cache|no-store|max-age=0)\b/i.test(headers.get('Cache-Control'))) return response;
-          headers.append('Cache-Control', 'no-cache');
-          headers.delete('Content-Encoding');
-          headers.delete('Content-Length');
-          return new Response(response.body, { headers });
-        }
-      }],
-      expiration: { maxEntries: 200, purgeOnQuotaError: true }
-    }
-  }]
+// 只在「旧缓存迁移」时用一次，不该被预缓存，也不该在关闭时混进默认策略。
+// 两个分支都排除，避免关闭后它仍留在 workbox 的预缓存清单里。
+const globIgnores = ['**/workbox-refresh-once.js']
+
+// 关闭时返回这份配置，只比 hexo-offline 的默认值多了一条 globIgnores。
+// 其余字段一律不写，让插件完整沿用自带默认值，方便随时恢复。
+if (setting !== '1') {
+  module.exports = { globIgnores }
+} else {
+  module.exports = {
+    // Workbox 会优先匹配预缓存。页面和代码必须从中排除，才能走下面的联网规则。
+    globPatterns: ['**/*.{png,jpg,gif,webp,svg,eot,ttf,woff,woff2}'],
+    globIgnores,
+    skipWaiting: true,
+    clientsClaim: true,
+    importScripts: ['./workbox-refresh-once.js'],
+    runtimeCaching: [{
+      // Butterfly 的 PJAX 站内跳转也是普通请求，不能只匹配浏览器整页导航。
+      urlPattern: ({ sameOrigin, request, url }) => sameOrigin && (
+        request.mode === 'navigate' ||
+        request.headers.has('X-PJAX') ||
+        /(?:\/|\.(?:html?|css|m?js|xml))$/i.test(url.pathname)
+      ),
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'hexo-site-content-v1',
+        // Workbox 的 fetchOptions 不应用于整页导航。这里让页面和站内请求都向服务器核对版本。
+        plugins: [{
+          requestWillFetch: async ({ request }) =>
+            request.cache === 'default' || request.cache === 'force-cache'
+              ? new Request(request, { cache: 'no-cache' })
+              : request,
+          // 避免浏览器直接从内存复用旧样式和脚本。Workbox 会将回调压成一行，保留分号。
+          handlerWillRespond: async ({ request, response }) => {
+            if (!['style', 'script'].includes(request.destination) || response.status !== 200 || response.redirected) return response;
+            const headers = new Headers(response.headers);
+            if (/\b(?:no-cache|no-store|max-age=0)\b/i.test(headers.get('Cache-Control'))) return response;
+            headers.append('Cache-Control', 'no-cache');
+            headers.delete('Content-Encoding');
+            headers.delete('Content-Length');
+            return new Response(response.body, { headers })
+          }
+        }],
+        expiration: { maxEntries: 200, purgeOnQuotaError: true }
+      }
+    }]
+  }
 }

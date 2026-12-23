@@ -76,3 +76,23 @@ test('network-first requests stay on the same origin and preserve PJAX headers',
   assert.equal(checked.cache, 'no-cache')
   assert.equal(checked.headers.get('X-PJAX'), 'true')
 })
+
+test('the migration script is excluded from precache in both switch positions', () => {
+  const ignores = config.globIgnores
+  assert.ok(Array.isArray(ignores))
+  assert.ok(ignores.some(glob => glob.includes('workbox-refresh-once.js')))
+
+  // Switching off must only relax the custom rules, not revive the script.
+  const original = fs.readFileSync(path.join(root, 'cache-refresh.txt'), 'utf8')
+  try {
+    fs.writeFileSync(path.join(root, 'cache-refresh.txt'), '0\n')
+    delete require.cache[require.resolve(path.join(root, 'hexo-offline.config.cjs'))]
+    const off = require(path.join(root, 'hexo-offline.config.cjs'))
+    assert.equal(off.runtimeCaching, undefined)
+    assert.equal(off.importScripts, undefined)
+    assert.ok(off.globIgnores.some(glob => glob.includes('workbox-refresh-once.js')))
+  } finally {
+    fs.writeFileSync(path.join(root, 'cache-refresh.txt'), original)
+    delete require.cache[require.resolve(path.join(root, 'hexo-offline.config.cjs'))]
+  }
+})

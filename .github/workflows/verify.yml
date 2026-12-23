@@ -11,13 +11,24 @@ permissions:
 
 jobs:
   verify:
-    name: Hexo ${{ matrix.hexo }} on Node 22
+    name: Hexo ${{ matrix.hexo }} with hexo-offline ${{ matrix.offline }} on Node 22
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        hexo: ['7.3.0', '8.1.2']
+        include:
+          # Every supported hexo-offline line, on the Hexo versions it claims.
+          - hexo: '8.1.2'
+            offline: '5.0.0'
+          - hexo: '8.1.2'
+            offline: '4.0.0'
+          # 3.0.0 declares Hexo 5-7; the Hexo 8 run documents the peer conflict
+          # the fixture has to bypass, and the Hexo 7 run is its supported case.
+          - hexo: '8.1.2'
+            offline: '3.0.0'
+          - hexo: '7.3.0'
+            offline: '3.0.0'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,4 +42,5 @@ jobs:
       - name: Generate a clean site and verify an update and rollback
         env:
           HEXO_VERSION: ${{ matrix.hexo }}
+          HEXO_OFFLINE_VERSION: ${{ matrix.offline }}
         run: node .github/tests/site.cjs

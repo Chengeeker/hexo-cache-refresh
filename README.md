@@ -10,7 +10,7 @@
 
 ## 第一次安装
 
-已经有 `hexo-offline` 3 且没有自定义缓存规则？可以直接从[复制三个文件](#3-复制三个文件)开始。使用默认设置时，不用改主题或 `_config.yml`，也不用自己写代码。
+已经有 `hexo-offline` 4 或更高版本、且没有自定义缓存规则？可以直接从[复制三个文件](#3-复制三个文件)开始。使用默认设置时，不用改主题或 `_config.yml`，也不用自己写代码。
 
 ### 1. 找到站点根目录
 
@@ -26,15 +26,25 @@
 npm ls hexo-offline --depth=0
 ```
 
-看到 `hexo-offline@3.0.0` 就可以去下一步。没有安装时，在站点根目录运行下面的安装命令。
+已经有 **4 或更高版本**就直接去下一步。没有安装、或者还是 `3.x` 时，在站点根目录运行：
 
 ```bash
-npm install --save hexo-offline@3
+npm install --save hexo-offline@5
 ```
 
 Workbox 会随 [hexo-offline](https://github.com/JLHwung/hexo-offline) 安装。本仓库提供它读取的配置和脚本，无需再安装名为 `hexo-cache-refresh` 的 npm 包。
 
-> **Hexo 8 用户**　`hexo-offline@3.0.0` 声明的兼容范围是 Hexo 5 至 7。已经装好并正常工作的站点不用重装。如果新站安装出现 `ERESOLVE`，见下方的[版本冲突说明](#版本冲突说明)。
+> **为什么不再推荐 3.x**　`hexo-offline@3.0.0` 的 `peerDependencies` 只写到 `hexo ^5 || ^6 || ^7`，
+> 在 Hexo 8 站点里安装会报 `ERESOLVE`，只能靠 `--legacy-peer-deps` 绕过。
+> `4.0.0` 起上游已把 `^8.0.0` 加进声明，直接装就没有冲突，所以本仓库要求
+> **hexo-offline >= 4**，不再需要任何版本豁免。
+>
+> 另外 `5.0.0` 起 Service Worker 改由 Hexo 的路由生成，不再依赖 `public/` 目录已经落盘，
+> 在 `hexo generate` 的时序和 Windows 文件占用上都更稳。**建议直接用 5**。
+> 5 要求 Node `^20.17.0 || >=22.5.0`（Hexo 8 本身要求 `>=20.19.0`，不冲突）。
+
+> **还在用 3.x 的老站**　不用急着升级，现有配置和脚本对 3.x 依然完全兼容，
+> 联调过的行为不会变。只是新装站点请直接上 4 或 5。
 
 ### 3. 复制三个文件
 
@@ -127,15 +137,26 @@ npx hexo generate
 | 本地内容已经变了，线上还显示旧版 | 检查发布目标、访问域名和 CDN 缓存。如果服务器还在返回旧文件，浏览器也拿不到新版 |
 | 换了图片或第三方脚本却没变 | 图片、字体保留预缓存。其他域名提供的资源由对应服务管理，必要时更新资源版本或 URL |
 
-### 版本冲突说明
+### 版本要求与旧版说明
 
-先运行 `npm ls hexo hexo-offline --depth=0` 核对版本。只有确认冲突来自 `hexo-offline@3.0.0` 与 Hexo 8 的版本声明时，才考虑在项目副本里尝试下方命令。
+先运行 `npm ls hexo hexo-offline --depth=0` 核对版本。
+
+| hexo-offline | 状态 |
+| --- | --- |
+| `>= 4.0.0` | **推荐**。上游已声明支持 `hexo ^8.0.0`，安装无冲突 |
+| `5.0.0` | **最推荐**。Service Worker 由 Hexo 路由生成，不依赖 `public/` 落盘时序 |
+| `3.0.0` | 仍兼容本仓库配置，但 `peerDependencies` 只写到 Hexo 7 |
+
+如果你的站点固定在 `3.0.0` 且暂时不想升级，在 Hexo 8 下安装需要跳过同伴依赖检查：
 
 ```bash
 npm install --save hexo-offline@3.0.0 --legacy-peer-deps
 ```
 
 这个参数会跳过 npm 的同伴依赖检查，可能掩盖其他版本冲突。请先备份依赖清单和锁文件，确认副本可以生成和发布，再决定是否采用。参阅 [npm 的参数说明](https://docs.npmjs.com/cli/v11/using-npm/config/#legacy-peer-deps)。
+
+> 更省事的做法：在站点根目录放一个 `.npmrc`，写入 `legacy-peer-deps=true`，
+> 这样后续每次 `npm install` 都不用再带参数。升级到 4 或 5 之后记得把它删掉。
 
 ## 缓存范围
 
@@ -145,9 +166,9 @@ npm install --save hexo-offline@3.0.0 --legacy-peer-deps
 
 ## English quick start
 
-Use this configuration with a public HTTPS site built by Hexo and `hexo-offline` 3. Back up any existing custom service worker configuration before changing it.
+Use this configuration with a public HTTPS site built by Hexo and `hexo-offline` 4 or newer. Back up any existing custom service worker configuration before changing it.
 
-1. In the folder containing `_config.yml` and `package.json`, run `npm ls hexo-offline --depth=0`. If missing, install `npm install --save hexo-offline@3`. Version 3.0.0 declares peer support for Hexo 5–7. Review compatibility on Hexo 8.
+1. In the folder containing `_config.yml` and `package.json`, run `npm ls hexo-offline --depth=0`. If missing, or still on `3.x`, install `npm install --save hexo-offline@5`. Version 4.0.0 added `hexo ^8.0.0` to its peer range, so Hexo 8 sites install without `--legacy-peer-deps`. Version 5.0.0 builds the worker from Hexo routes.
 2. Copy `cache-refresh.txt` and `hexo-offline.config.cjs` beside `_config.yml`. Copy `source/workbox-refresh-once.js` into the site's existing `source/` folder.
 3. Leave the first line of `cache-refresh.txt` at `1`. Run `npx hexo clean`, then `npx hexo generate`. Deploy the complete generated site through your usual workflow.
 4. Check that the deployed `service-worker.js` contains `workbox-refresh-once.js` and `hexo-site-content-v1`. Visit the homepage, publish a small edit and reopen the same URL normally in the same browser.
