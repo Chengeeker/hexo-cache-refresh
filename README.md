@@ -174,3 +174,7 @@ Use this configuration with a public HTTPS site built by Hexo and `hexo-offline`
 4. Check that the deployed `service-worker.js` contains `workbox-refresh-once.js` and `hexo-site-content-v1`. Visit the homepage, publish a small edit and reopen the same URL normally in the same browser.
 
 Visitors with a recognized legacy precache may see one automatic reload during migration. Normal updates use network-first requests with an offline fallback. To restore the default `hexo-offline` policy, set the first line to `0`, rebuild and deploy.
+
+## License
+
+[MITNC-1.0 (LicenseRef-MITNC-1.0)](LICENSE) — Source-available (MIT + NO CLAUDE).
